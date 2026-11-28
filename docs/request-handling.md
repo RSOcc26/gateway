@@ -82,7 +82,20 @@ identity (`/v1/internal/users/by-subject/{sub}`, authenticated with a
 | no user yet | only `GET /me` is forwarded (it creates the user); other routes `403` |
 | identity unreachable | `503` |
 
-Until membership checks exist, every other route fails closed with `501`.
+### Membership check (ADR-0001)
+
+Every route that is not tenantless needs `X-Tenant-Id` (a company UUID). The
+gateway asks identity whether the user is an active member
+(`/v1/internal/memberships/check`, `svc: gateway` context) and caches both
+answers for `MEMBERSHIP_CACHE_TTL_SECONDS`:
+
+| Answer | Result |
+|---|---|
+| `X-Tenant-Id` missing or not a UUID | `400` |
+| no CompanyCentral user yet | `403` |
+| not an active member (none, or deactivated) | `403` |
+| identity unreachable or a malformed answer | `503` (fail closed) |
+| active member | forwarded with `tid` set to that company |
 
 ## Rate limiting and size limits
 
