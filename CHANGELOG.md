@@ -8,6 +8,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Company membership check for tenant-scoped routes (ADR-0001): `X-Tenant-Id`
+  is required (`400`), identity's `/v1/internal/memberships/check` decides
+  (`403` for non-members, `503` when unavailable), answers are cached for
+  `MEMBERSHIP_CACHE_TTL_SECONDS`, and the signed context carries `tid`.
+  Replaces the `501` for tenant-scoped routes.
 - Initial repository scaffold.
 - Fastify gateway with `/health/live`, `/health/ready` (OIDC keys loadable),
   `/metrics` and one JSON access-log line per request.
