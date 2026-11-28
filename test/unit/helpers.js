@@ -29,6 +29,18 @@ export const user = {
   realm_access: { roles: ['offline_access', 'platform-admin'] },
 };
 export const USER_ID = '0192f8e0-0000-7000-8000-000000000001';
+export const TENANT_ID = '0192f8e0-0000-7000-8000-0000000000c1';
+
+// Fake membership checker: active "userId:tenantId" pairs, or 'down'
+export const membershipsFor = (active = [`${USER_ID}:${TENANT_ID}`]) => ({
+  isMember: async (userId, tenantId) => {
+    if (active === 'down') {
+      const { MembershipCheckUnavailableError } = await import('../../src/middleware/memberships.js');
+      throw new MembershipCheckUnavailableError('down');
+    }
+    return active.includes(`${userId}:${tenantId}`);
+  },
+});
 
 // Fake user resolver: subject -> CompanyCentral user
 export const resolverFor = (accounts = { 'kc-1': { id: USER_ID, status: 'active' } }) => ({
@@ -61,7 +73,8 @@ export const fakeFetch = (respond = () => Response.json({ ok: true })) => {
   return { impl, calls };
 };
 
-export const app = async ({ fetchImpl = fakeFetch().impl, signer, users = resolverFor(), config: cfg = config, ...rest } = {}) =>
-  buildApp({ config: cfg, oidc, signer: signer ?? await newSigner(), users, fetchImpl, ...rest });
+export const app = async ({
+  fetchImpl = fakeFetch().impl, signer, users = resolverFor(), memberships = membershipsFor(), config: cfg = config, ...rest
+} = {}) => buildApp({ config: cfg, oidc, signer: signer ?? await newSigner(), users, memberships, fetchImpl, ...rest });
 
 export const auth = { authorization: 'Bearer valid' };

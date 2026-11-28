@@ -36,6 +36,7 @@ export const loadConfig = (env = process.env) => ({
   maxBodyBytes: positiveInt(env, 'MAX_BODY_BYTES', 1048576),
   maxResponseBytes: positiveInt(env, 'MAX_RESPONSE_BYTES', 10485760),
   userCacheTtlSeconds: positiveInt(env, 'USER_CACHE_TTL_SECONDS', 5),
+  membershipCacheTtlSeconds: positiveInt(env, 'MEMBERSHIP_CACHE_TTL_SECONDS', 30),
   apiDocs: {
     uiEnabled: env.API_DOCS_UI_ENABLED === 'true',
     clientId: env.API_DOCS_OIDC_CLIENT_ID || 'api-docs',
