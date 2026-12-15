@@ -13,6 +13,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   (`403` for non-members, `503` when unavailable), answers are cached for
   `MEMBERSHIP_CACHE_TTL_SECONDS`, and the signed context carries `tid`.
   Replaces the `501` for tenant-scoped routes.
+- `GET /api/identity/v1/me/companies` and `POST /api/identity/v1/companies`
+  need no `X-Tenant-Id`, so a user can list companies and create their first one.
 - Initial repository scaffold.
 - Fastify gateway with `/health/live`, `/health/ready` (OIDC keys loadable),
   `/metrics` and one JSON access-log line per request.
