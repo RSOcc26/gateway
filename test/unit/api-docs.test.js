@@ -24,7 +24,7 @@ test('GET /api-docs returns YAML when asked', async () => {
 test('the contract documents every routed identity operation', async () => {
   const doc = (await (await app()).inject('/api-docs')).json();
   const ids = Object.values(doc.paths).flatMap((p) => Object.values(p).map((op) => op.operationId)).filter(Boolean);
-  for (const id of ['getMe', 'listUsers', 'getUser', 'updateUser', 'deleteUser']) assert.ok(ids.includes(id), id);
+  for (const id of ['getMe', 'listMyCompanies', 'createCompany', 'listMyInvitations', 'acceptInvitation', 'declineInvitation', 'listUsers', 'getUser', 'updateUser', 'deleteUser']) assert.ok(ids.includes(id), id);
 });
 
 test('the interactive docs are off unless enabled', async () => {
