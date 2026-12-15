@@ -15,6 +15,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Replaces the `501` for tenant-scoped routes.
 - `GET /api/identity/v1/me/companies` and `POST /api/identity/v1/companies`
   need no `X-Tenant-Id`, so a user can list companies and create their first one.
+- The user's own invitations (`GET /api/identity/v1/me/invitations`, `POST
+  .../{id}/accept`, `DELETE .../{id}`) need no `X-Tenant-Id`.
 - Initial repository scaffold.
 - Fastify gateway with `/health/live`, `/health/ready` (OIDC keys loadable),
   `/metrics` and one JSON access-log line per request.

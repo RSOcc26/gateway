@@ -59,7 +59,8 @@ else requires a tenant.
 ### Routes without a company
 
 For routes marked tenantless (`GET /api/identity/v1/me`, `GET /api/identity/v1/me/companies`,
-`POST /api/identity/v1/companies` and the platform-admin routes under
+`POST /api/identity/v1/companies`, the user's own invitations under
+`/api/identity/v1/me/invitations` and the platform-admin routes under
 `/api/identity/v1/admin/users`) the context has no `tid`:
 
 | Claim | Meaning |
