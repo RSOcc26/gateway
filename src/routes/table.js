@@ -11,6 +11,10 @@ const TENANTLESS = [
   // A user's first company is created before they have one to name
   { service: 'identity', method: 'GET', path: '/v1/me/companies' },
   { service: 'identity', method: 'POST', path: '/v1/companies' },
+  // Invitations to the user come from companies they are not a member of yet
+  { service: 'identity', method: 'GET', path: '/v1/me/invitations' },
+  { service: 'identity', method: 'POST', path: '/v1/me/invitations/:id/accept' },
+  { service: 'identity', method: 'DELETE', path: '/v1/me/invitations/:id' },
   // Platform administration (ADR-0003); identity checks the platform-admin role
   { service: 'identity', method: 'GET', path: '/v1/admin/users' },
   { service: 'identity', method: 'GET', path: '/v1/admin/users/:id' },
