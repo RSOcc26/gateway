@@ -10,6 +10,7 @@ import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import { resolveRoute, splitApiPath, tenantlessRoute } from './routes/table.js';
 import { UserLookupUnavailableError } from './middleware/users.js';
+import { MembershipCheckUnavailableError } from './middleware/memberships.js';
 import {
   forward, upstreamHeaders, copyResponseHeaders, UpstreamTimeoutError, UpstreamUnavailableError,
 } from './routes/proxy.js';
@@ -27,6 +28,8 @@ const duration = new Histogram({
   labelNames: ['method', 'service'],
   buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
 });
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const CONTRACT = fileURLToPath(new URL('./api/openapi.yaml', import.meta.url));
 
@@ -50,9 +53,9 @@ const readBody = async (res, maxBytes) => {
 };
 
 // Builds the gateway. Dependencies are injected so tests need no network:
-// oidc { verify, ready }, signer { sign, jwks }, users { resolve } and
-// fetchImpl for upstream calls.
-export const buildApp = ({ config, oidc, signer, users, fetchImpl = fetch, ...opts }) => {
+// oidc { verify, ready }, signer { sign, jwks }, users { resolve },
+// memberships { isMember } and fetchImpl for upstream calls.
+export const buildApp = ({ config, oidc, signer, users, memberships, fetchImpl = fetch, ...opts }) => {
   const app = Fastify({
     genReqId: genRequestId,
     bodyLimit: config.maxBodyBytes,
@@ -151,11 +154,10 @@ export const buildApp = ({ config, oidc, signer, users, fetchImpl = fetch, ...op
       return sendProblem(reply, 401, 'Unauthorized', 'The access token is invalid or expired.');
     }
 
-    // Fail closed: membership validation (Identity) and application access
-    // (Access) are not built yet, so tenant-scoped routes cannot be served.
     const tenantless = tenantlessRoute(route, req.method);
-    if (!tenantless) {
-      return sendProblem(reply, 501, 'Not Implemented', 'Tenant-scoped routes are not available yet.');
+    const tenantId = tenantless ? undefined : req.headers['x-tenant-id']?.toLowerCase();
+    if (!tenantless && !UUID.test(tenantId ?? '')) {
+      return sendProblem(reply, 400, 'Bad Request', 'X-Tenant-Id must be a company ID (UUID).');
     }
 
     // A deleted user is rejected at once, even with a still-valid token (ADR-0003)
@@ -174,12 +176,25 @@ export const buildApp = ({ config, oidc, signer, users, fetchImpl = fetch, ...op
       return sendProblem(reply, 401, 'Unauthorized',
         account.status === 'deleted' ? 'This account was deleted.' : 'This account cannot be used.');
     }
-    if (!account && !tenantless.newUser) {
+    if (!account && !tenantless?.newUser) {
       return sendProblem(reply, 403, 'Forbidden', 'Sign in to CompanyCentral first.');
     }
     req.userId = account?.id;
 
-    const tenantContext = await signer.sign(userClaims(req.user, req.id, account?.id), `service-${route.service}`);
+    if (tenantId) {
+      let member;
+      try {
+        member = await memberships.isMember(account.id, tenantId, req.id);
+      } catch (err) {
+        if (!(err instanceof MembershipCheckUnavailableError)) throw err;
+        req.log.error({ err }, 'membership check unavailable');
+        return sendProblem(reply, 503, 'Service Unavailable', 'The company membership cannot be checked right now.');
+      }
+      if (!member) return sendProblem(reply, 403, 'Forbidden', 'You are not a member of this company.');
+    }
+
+    const claims = { ...userClaims(req.user, req.id, account?.id), ...(tenantId && { tid: tenantId }) };
+    const tenantContext = await signer.sign(claims, `service-${route.service}`);
     const query = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
     let upstream;
     try {

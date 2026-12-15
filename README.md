@@ -10,10 +10,10 @@ See the [architecture](https://github.com/RSOcc26/.github/blob/main/docs/archite
 [RSOcc26 organization](https://github.com/RSOcc26) for the other repositories.
 
 > **Status:** first slice. Implemented: routing, OIDC token validation,
-> signed context for routes that need no company, request IDs, access logs,
-> metrics, body size limit, timeouts and one retry. Not yet: membership and
-> application checks (tenant-scoped routes return `501`), rate limiting,
-> circuit breaking, Kafka cache invalidation and the combined `/api-docs`.
+> signed context, company membership check for tenant-scoped routes, request
+> IDs, access logs, metrics, body size limit, timeouts and one retry. Not yet:
+> application checks (Access), rate limiting, circuit breaking, Kafka cache
+> invalidation and the combined `/api-docs`.
 
 ## Responsibilities
 
@@ -99,7 +99,7 @@ ConfigMaps.
 | `UPSTREAM_TIMEOUT_MS` | no | Timeout for a call to a service (default `5000`) |
 | `RATE_LIMIT_PER_MINUTE` | no | Requests per minute per user and company (default `300`; not enforced yet) |
 | `MAX_BODY_BYTES` | no | Maximum request body size (default `1048576`) |
-| `MEMBERSHIP_CACHE_TTL_SECONDS` | no | How long membership and access answers are cached (default `30`; not used yet) |
+| `MEMBERSHIP_CACHE_TTL_SECONDS` | no | How long a membership answer from identity is cached (default `30`); bounds how long a removed member keeps access |
 | `TENANT_CONTEXT_ISSUER` | yes | Issuer of the tenant context token |
 | `TENANT_CONTEXT_SIGNING_KEY_FILE` | yes | Path to the ES256 private key (PKCS#8 PEM) that signs the tenant context (mounted Secret) |
 | `TENANT_CONTEXT_TTL_SECONDS` | no | Lifetime of a tenant context token (default `60`) |

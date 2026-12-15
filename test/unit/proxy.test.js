@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createLocalJWKSet, jwtVerify } from 'jose';
-import { app, auth, config, fakeFetch, newSigner, resolverFor, USER_ID } from './helpers.js';
+import {
+  app, auth, config, fakeFetch, membershipsFor, newSigner, resolverFor, TENANT_ID, USER_ID,
+} from './helpers.js';
 
 const problem = (res, status) => {
   assert.equal(res.statusCode, status);
@@ -89,13 +91,65 @@ test('unknown, internal and traversal paths return 404 before authentication', a
   ]) problem(await gw.inject({ url, headers: auth }), 404);
 });
 
-test('tenant-scoped routes fail closed until membership checks exist', async () => {
+const verifyContext = async (signer, call, audience) => (await jwtVerify(
+  call.headers.authorization.replace('Bearer ', ''), createLocalJWKSet(signer.jwks), { audience },
+)).payload;
+
+test('a member reaches a tenant-scoped route with the tenant in the signed context', async () => {
   const upstream = fakeFetch();
-  const res = await (await app({ fetchImpl: upstream.impl })).inject({
-    url: '/api/inventory/v1/stock', headers: { ...auth, 'x-tenant-id': 't1' },
+  const signer = await newSigner();
+  const res = await (await app({ fetchImpl: upstream.impl, signer })).inject({
+    url: '/api/inventory/v1/stock?x=1', headers: { ...auth, 'x-tenant-id': TENANT_ID.toUpperCase() },
   });
-  problem(res, 501);
+  assert.equal(res.statusCode, 200);
+  assert.equal(upstream.calls[0].url, 'http://inventory.test/v1/stock?x=1');
+  assert.equal(upstream.calls[0].headers['x-tenant-id'], undefined);
+  const payload = await verifyContext(signer, upstream.calls[0], 'service-inventory');
+  assert.equal(payload.tid, TENANT_ID);
+  assert.equal(payload.sub, USER_ID);
+});
+
+test('a missing or malformed X-Tenant-Id returns 400 on tenant-scoped routes', async () => {
+  const upstream = fakeFetch();
+  const gw = await app({ fetchImpl: upstream.impl });
+  for (const headers of [auth, { ...auth, 'x-tenant-id': 't1' }, { ...auth, 'x-tenant-id': `${TENANT_ID}, ${TENANT_ID}` }]) {
+    problem(await gw.inject({ url: '/api/inventory/v1/stock', headers }), 400);
+  }
   assert.equal(upstream.calls.length, 0);
+});
+
+test('a non-member or deactivated member gets 403, also with a forged tenant header', async () => {
+  const upstream = fakeFetch();
+  const gw = await app({ fetchImpl: upstream.impl, memberships: membershipsFor([]) });
+  problem(await gw.inject({ url: '/api/inventory/v1/stock', headers: { ...auth, 'x-tenant-id': TENANT_ID } }), 403);
+  const other = '0192f8e0-0000-7000-8000-0000000000c2';
+  problem(await (await app({ fetchImpl: upstream.impl })).inject({
+    url: '/api/inventory/v1/stock', headers: { ...auth, 'x-tenant-id': other },
+  }), 403);
+  assert.equal(upstream.calls.length, 0);
+});
+
+test('an unavailable membership check returns 503 and forwards nothing', async () => {
+  const upstream = fakeFetch();
+  problem(await (await app({ fetchImpl: upstream.impl, memberships: membershipsFor('down') })).inject({
+    url: '/api/inventory/v1/stock', headers: { ...auth, 'x-tenant-id': TENANT_ID },
+  }), 503);
+  assert.equal(upstream.calls.length, 0);
+});
+
+test('tenantless routes carry no tid, even with an X-Tenant-Id header', async () => {
+  const upstream = fakeFetch();
+  const signer = await newSigner();
+  await (await app({ fetchImpl: upstream.impl, signer, memberships: membershipsFor('down') })).inject({
+    url: '/api/identity/v1/me', headers: { ...auth, 'x-tenant-id': TENANT_ID },
+  });
+  assert.equal((await verifyContext(signer, upstream.calls[0], 'service-identity')).tid, undefined);
+});
+
+test('a user without a CompanyCentral account cannot call tenant-scoped routes', async () => {
+  problem(await (await app({ users: resolverFor({}) })).inject({
+    url: '/api/inventory/v1/stock', headers: { ...auth, 'x-tenant-id': TENANT_ID },
+  }), 403);
 });
 
 test('a body above MAX_BODY_BYTES returns 413', async () => {
@@ -185,7 +239,7 @@ test('admin routes are forwarded with their method, path parameter and body', as
   ]);
   assert.equal(upstream.calls[2].body.toString(), '{"givenName":"Ana"}');
   // Nested paths below a user are not routed
-  problem(await gw.inject({ method: 'DELETE', url: `/api/identity/v1/admin/users/${USER_ID}/x`, headers: auth }), 501);
+  problem(await gw.inject({ method: 'DELETE', url: `/api/identity/v1/admin/users/${USER_ID}/x`, headers: auth }), 400);
 });
 
 test('an unavailable user lookup returns 503 and forwards nothing', async () => {

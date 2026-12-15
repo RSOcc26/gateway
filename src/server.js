@@ -4,6 +4,7 @@ import { buildApp } from './app.js';
 import { createOidcVerifier } from './middleware/auth.js';
 import { createTenantContextSigner } from './middleware/tenant-context.js';
 import { createUserResolver } from './middleware/users.js';
+import { createMembershipChecker } from './middleware/memberships.js';
 
 const config = loadConfig();
 
@@ -21,6 +22,11 @@ const app = buildApp({
     identityUrl: config.services.identity,
     signer,
     ttlMs: config.userCacheTtlSeconds * 1000,
+  }),
+  memberships: createMembershipChecker({
+    identityUrl: config.services.identity,
+    signer,
+    ttlMs: config.membershipCacheTtlSeconds * 1000,
   }),
   logger: { level: config.logLevel, redact: ['req.headers.authorization', 'req.headers.cookie'] },
 });

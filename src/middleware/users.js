@@ -6,29 +6,34 @@ export class UserLookupUnavailableError extends Error {}
 
 const MAX_ENTRIES = 10_000;
 
-export const createUserResolver = ({ identityUrl, signer, ttlMs, timeoutMs = 2000, fetchImpl = fetch }) => {
+// null for 404; any other failure throws Unavailable, so callers fail closed
+export const getFromIdentity = async ({ identityUrl, signer, timeoutMs = 2000, fetchImpl = fetch }, path, requestId, Unavailable) => {
+  const context = await signer.sign({ svc: 'gateway', rid: requestId }, 'service-identity');
+  let res;
+  try {
+    res = await fetchImpl(`${identityUrl}${path}`, {
+      headers: { authorization: `Bearer ${context}`, 'x-request-id': requestId, accept: 'application/json' },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (err) {
+    throw new Unavailable(err.message);
+  }
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Unavailable(`identity answered ${res.status}`);
+  try {
+    return await res.json();
+  } catch {
+    throw new Unavailable('identity answered with an invalid body');
+  }
+};
+
+export const createUserResolver = ({ ttlMs, ...identity }) => {
   const cache = new Map();
 
   const lookup = async (idpSub, requestId) => {
-    // Service-to-service call, authenticated with a gateway-signed context
-    const context = await signer.sign({ svc: 'gateway', rid: requestId }, 'service-identity');
-    let res;
-    try {
-      res = await fetchImpl(`${identityUrl}/v1/internal/users/by-subject/${encodeURIComponent(idpSub)}`, {
-        headers: { authorization: `Bearer ${context}`, 'x-request-id': requestId, accept: 'application/json' },
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-    } catch (err) {
-      throw new UserLookupUnavailableError(err.message);
-    }
-    if (res.status === 404) return null;
-    if (!res.ok) throw new UserLookupUnavailableError(`identity answered ${res.status}`);
-    let body;
-    try {
-      body = await res.json();
-    } catch {
-      throw new UserLookupUnavailableError('identity answered with an invalid body');
-    }
+    const body = await getFromIdentity(identity, `/v1/internal/users/by-subject/${encodeURIComponent(idpSub)}`,
+      requestId, UserLookupUnavailableError);
+    if (body === null) return null;
     if (typeof body?.id !== 'string' || typeof body?.status !== 'string') {
       throw new UserLookupUnavailableError('identity answered without a user ID and status');
     }
