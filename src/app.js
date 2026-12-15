@@ -8,7 +8,8 @@ import { STATUS_CODES } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
-import { resolveRoute, splitApiPath, tenantlessRoute } from './routes/table.js';
+import { resolveRoute, splitApiPath, tenantlessRoute, SERVICES } from './routes/table.js';
+import { publicContract } from './routes/docs.js';
 import { UserLookupUnavailableError } from './middleware/users.js';
 import { MembershipCheckUnavailableError } from './middleware/memberships.js';
 import {
@@ -102,15 +103,40 @@ export const buildApp = ({ config, oidc, signer, users, memberships, fetchImpl =
     ? reply.type('application/yaml').send(app.swagger({ yaml: true }))
     : app.swagger()));
 
-  // Interactive docs (Swagger UI) on the gateway's own origin, so "Try it out"
-  // calls are same-origin. Signing in uses the public "api-docs" Keycloak
-  // client with PKCE; calls carry the user's own token, so the UI can do only
-  // what that user may. Off unless API_DOCS_UI_ENABLED is set.
+  // Interactive docs (Swagger UI) for the gateway and every service, on the
+  // gateway's own origin, so "Try it out" calls are same-origin. Signing in uses
+  // the public "api-docs" Keycloak client with PKCE; calls carry the user's own
+  // token, so the UI can do only what that user may. Off unless API_DOCS_UI_ENABLED is set.
   if (config.apiDocs?.uiEnabled) {
     app.register(swaggerUi, {
-      routePrefix: '/api-docs/ui',
-      uiConfig: { tryItOutEnabled: true, persistAuthorization: false, displayRequestDuration: true },
+      routePrefix: '/api/docs',
+      uiConfig: {
+        tryItOutEnabled: true,
+        persistAuthorization: false,
+        displayRequestDuration: true,
+        urls: [
+          { name: 'gateway', url: '/api/docs/json' },
+          ...SERVICES.map((service) => ({ name: service, url: `/api/docs/services/${service}` })),
+        ],
+      },
       initOAuth: { clientId: config.apiDocs.clientId, usePkceWithAuthorizationCodeGrant: true, scopes: ['openid'] },
+    });
+
+    // An unavailable service fails only its own document, not the page
+    app.get('/api/docs/services/:service', async (req, reply) => {
+      const { service } = req.params;
+      if (!SERVICES.includes(service)) return sendProblem(reply, 404, 'Not Found');
+      try {
+        const res = await fetchImpl(`${config.services[service]}/api-docs`, {
+          headers: { accept: 'application/json' },
+          signal: AbortSignal.timeout(config.upstreamTimeoutMs),
+        });
+        if (!res.ok) throw new Error(`upstream answered ${res.status}`);
+        return publicContract(service, JSON.parse(await readBody(res, config.maxResponseBytes)));
+      } catch (err) {
+        req.log.warn({ err, service }, 'service contract unavailable');
+        return sendProblem(reply, 503, 'Service Unavailable', `The ${service} API documentation is unavailable.`);
+      }
     });
   }
 
