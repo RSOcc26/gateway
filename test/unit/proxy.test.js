@@ -146,6 +146,22 @@ test('tenantless routes carry no tid, even with an X-Tenant-Id header', async ()
   assert.equal((await verifyContext(signer, upstream.calls[0], 'service-identity')).tid, undefined);
 });
 
+test('listing and creating companies need no X-Tenant-Id and carry no tid', async () => {
+  const upstream = fakeFetch(() => Response.json({}));
+  const signer = await newSigner();
+  const gw = await app({ fetchImpl: upstream.impl, signer, memberships: membershipsFor('down') });
+  assert.equal((await gw.inject({ url: '/api/identity/v1/me/companies', headers: auth })).statusCode, 200);
+  const res = await gw.inject({
+    method: 'POST', url: '/api/identity/v1/companies', headers: { ...auth, 'content-type': 'application/json' }, payload: '{"name":"A"}',
+  });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(upstream.calls.map((c) => `${c.method} ${c.url}`),
+    ['GET http://identity.test/v1/me/companies', 'POST http://identity.test/v1/companies']);
+  for (const call of upstream.calls) assert.equal((await verifyContext(signer, call, 'service-identity')).tid, undefined);
+  // Only these methods: anything else under /companies stays tenant-scoped
+  problem(await gw.inject({ url: '/api/identity/v1/companies', headers: auth }), 400);
+});
+
 test('a user without a CompanyCentral account cannot call tenant-scoped routes', async () => {
   problem(await (await app({ users: resolverFor({}) })).inject({
     url: '/api/inventory/v1/stock', headers: { ...auth, 'x-tenant-id': TENANT_ID },

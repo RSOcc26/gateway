@@ -8,6 +8,9 @@ export const SERVICES = ['identity', 'access', 'workflow', 'inventory', 'product
 // (it creates the account). `:param` matches one path segment.
 const TENANTLESS = [
   { service: 'identity', method: 'GET', path: '/v1/me', newUser: true },
+  // A user's first company is created before they have one to name
+  { service: 'identity', method: 'GET', path: '/v1/me/companies' },
+  { service: 'identity', method: 'POST', path: '/v1/companies' },
   // Platform administration (ADR-0003); identity checks the platform-admin role
   { service: 'identity', method: 'GET', path: '/v1/admin/users' },
   { service: 'identity', method: 'GET', path: '/v1/admin/users/:id' },

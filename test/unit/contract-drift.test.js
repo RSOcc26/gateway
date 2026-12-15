@@ -27,7 +27,7 @@ const json = (part) => part?.content?.['application/json']?.schema;
 test('shared schemas have the same structure as in identity', { skip }, () => {
   const gateway = load(new URL('../../src/api/openapi.yaml', import.meta.url));
   const identity = load(IDENTITY);
-  for (const name of ['User', 'AdminUser', 'Problem']) {
+  for (const name of ['User', 'AdminUser', 'Company', 'MyCompany', 'Problem']) {
     assert.deepEqual(structure(gateway.components.schemas[name]), structure(identity.components.schemas[name]), name);
   }
 });

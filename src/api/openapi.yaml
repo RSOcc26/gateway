@@ -12,7 +12,8 @@ info:
     **The contract of each service is authoritative for request and response bodies.**
     The schemas below duplicate those of `service-identity` and may lag behind them.
 
-    Routed now: `GET /api/identity/v1/me` and `GET`/`PATCH`/`DELETE` on
+    Routes without a company: `GET /api/identity/v1/me`, `GET /api/identity/v1/me/companies`,
+    `POST /api/identity/v1/companies` and `GET`/`PATCH`/`DELETE` on
     `/api/identity/v1/admin/users` and `/api/identity/v1/admin/users/{id}`; `HEAD` is served
     like `GET`. Every other `/api/<service>/v1/...` route is tenant-scoped: it needs
     `X-Tenant-Id` with a company UUID (400 if missing or malformed) and is forwarded
@@ -68,6 +69,60 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "502": { $ref: "#/components/responses/BadGateway" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+        "504": { $ref: "#/components/responses/GatewayTimeout" }
+  /api/identity/v1/me/companies:
+    get:
+      operationId: listMyCompanies
+      summary: Companies of the current user
+      description: The companies the user is an active member of, for the company switcher. Needs no `X-Tenant-Id`.
+      tags: [identity]
+      security:
+        - oidc: []
+      responses:
+        "200":
+          description: The user's companies.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/XRequestId" }
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MyCompany" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/BadGateway" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+        "504": { $ref: "#/components/responses/GatewayTimeout" }
+  /api/identity/v1/companies:
+    post:
+      operationId: createCompany
+      summary: Create a company
+      description: |
+        Creates a company; the user becomes its first active member. Needs no `X-Tenant-Id`;
+        send the new company's `id` as `X-Tenant-Id` to work in it.
+      tags: [identity]
+      security:
+        - oidc: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties: { name: { type: string, minLength: 1, maxLength: 200, pattern: '\S' } }
+      responses:
+        "201":
+          description: The new company.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/XRequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Company" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "502": { $ref: "#/components/responses/BadGateway" }
         "503": { $ref: "#/components/responses/Unavailable" }
         "504": { $ref: "#/components/responses/GatewayTimeout" }
@@ -363,6 +418,21 @@ components:
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         deletedAt: { type: [string, "null"], format: date-time }
+    Company:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        id: { type: string, format: uuid, description: "The tenant ID." }
+        name: { type: string }
+        createdAt: { type: string, format: date-time }
+    MyCompany:
+      type: object
+      description: A company as listed for the signed-in user; `joinedAt` is when the membership started.
+      required: [id, name, joinedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        joinedAt: { type: string, format: date-time }
     Health:
       type: object
       required: [status]

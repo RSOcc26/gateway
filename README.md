@@ -72,7 +72,7 @@ alternatives in [docs/request-handling.md](docs/request-handling.md#implementati
 
 | Interface | Description |
 |---|---|
-| Routes | `/api/<service>/v1/...`, see [request handling](docs/request-handling.md#routing). Live now: `GET /api/identity/v1/me` and the platform-admin user routes `/api/identity/v1/admin/users[/{id}]`. Contract: [`src/api/openapi.yaml`](src/api/openapi.yaml). |
+| Routes | `/api/<service>/v1/...`, see [request handling](docs/request-handling.md#routing). Without a company: `GET /api/identity/v1/me`, `GET /api/identity/v1/me/companies`, `POST /api/identity/v1/companies` and the platform-admin user routes `/api/identity/v1/admin/users[/{id}]`; everything else needs `X-Tenant-Id`. Contract: [`src/api/openapi.yaml`](src/api/openapi.yaml). |
 | API docs | `GET /api-docs`: the gateway's public OpenAPI 3.1 contract (JSON, or YAML with `Accept: application/yaml`), no token needed. `/api-docs/ui`: interactive Swagger UI when `API_DOCS_UI_ENABLED=true`; sign in with Keycloak (public `api-docs` client, PKCE) and "Try it out" calls run as that user. Request and response bodies are defined by each service's own contract. |
 | JWKS | `/.well-known/jwks.json`: the public key services use to verify the signed context. Cluster-internal. |
 | Health | `/health/live` and `/health/ready` (fetches the OIDC provider's signing keys on every check) for Kubernetes probes. |
