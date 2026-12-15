@@ -15,7 +15,8 @@ How the gateway handles a request from the browser. Cross-cutting background:
 | `/api/workflow/v1/...` | `service-workflow` | `/v1/...` |
 | `/api/inventory/v1/...` | `service-inventory` | `/v1/...` |
 | `/api/production/v1/...` | `service-production` | `/v1/...` |
-| `/api-docs` | gateway | The gateway's public contract (YAML, no token); a combined index of the services' documents is planned |
+| `/api-docs` | gateway | The gateway's public contract (YAML, no token) |
+| `/api/docs` | gateway | Swagger UI for the gateway and every service's public paths (when `API_DOCS_UI_ENABLED=true`) |
 | `/health/live`, `/health/ready`, `/metrics` | gateway | Not routed through the Ingress |
 
 - Paths under `/v1/internal/...` are service-to-service only and return `404`
