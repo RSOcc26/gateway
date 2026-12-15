@@ -13,7 +13,8 @@ info:
     The schemas below duplicate those of `service-identity` and may lag behind them.
 
     Routes without a company: `GET /api/identity/v1/me`, `GET /api/identity/v1/me/companies`,
-    `POST /api/identity/v1/companies` and `GET`/`PATCH`/`DELETE` on
+    `POST /api/identity/v1/companies`, `GET /api/identity/v1/me/invitations`,
+    `POST /api/identity/v1/me/invitations/{id}/accept`, `DELETE /api/identity/v1/me/invitations/{id}` and `GET`/`PATCH`/`DELETE` on
     `/api/identity/v1/admin/users` and `/api/identity/v1/admin/users/{id}`; `HEAD` is served
     like `GET`. Every other `/api/<service>/v1/...` route is tenant-scoped: it needs
     `X-Tenant-Id` with a company UUID (400 if missing or malformed) and is forwarded
@@ -123,6 +124,74 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/BadGateway" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+        "504": { $ref: "#/components/responses/GatewayTimeout" }
+  /api/identity/v1/me/invitations:
+    get:
+      operationId: listMyInvitations
+      summary: Invitations to the current user
+      description: Pending invitations from every company. Needs no `X-Tenant-Id`.
+      tags: [identity]
+      security:
+        - oidc: []
+      responses:
+        "200":
+          description: The user's pending invitations.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/XRequestId" }
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MyInvitation" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/BadGateway" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+        "504": { $ref: "#/components/responses/GatewayTimeout" }
+  /api/identity/v1/me/invitations/{id}/accept:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: acceptInvitation
+      summary: Accept an invitation
+      description: Joins the company as a member. Needs no `X-Tenant-Id`; send the company's `id` as `X-Tenant-Id` afterwards.
+      tags: [identity]
+      security:
+        - oidc: []
+      responses:
+        "200":
+          description: The company joined.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/XRequestId" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyCompany" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { $ref: "#/components/responses/BadGateway" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+        "504": { $ref: "#/components/responses/GatewayTimeout" }
+  /api/identity/v1/me/invitations/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: declineInvitation
+      summary: Decline an invitation
+      description: Needs no `X-Tenant-Id`.
+      tags: [identity]
+      security:
+        - oidc: []
+      responses:
+        "204":
+          description: Declined.
+          headers:
+            X-Request-Id: { $ref: "#/components/headers/XRequestId" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "502": { $ref: "#/components/responses/BadGateway" }
         "503": { $ref: "#/components/responses/Unavailable" }
         "504": { $ref: "#/components/responses/GatewayTimeout" }
@@ -433,6 +502,16 @@ components:
         id: { type: string, format: uuid }
         name: { type: string }
         joinedAt: { type: string, format: date-time }
+    MyInvitation:
+      type: object
+      description: An invitation to the signed-in user.
+      required: [id, companyId, companyName, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        companyId: { type: string, format: uuid }
+        companyName: { type: string }
+        invitedBy: { type: [string, "null"], description: "Display name of the admin who invited; null if that user was deleted." }
+        createdAt: { type: string, format: date-time }
     Health:
       type: object
       required: [status]

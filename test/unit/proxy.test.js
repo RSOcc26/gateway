@@ -162,6 +162,24 @@ test('listing and creating companies need no X-Tenant-Id and carry no tid', asyn
   problem(await gw.inject({ url: '/api/identity/v1/companies', headers: auth }), 400);
 });
 
+test('the user\'s own invitations need no X-Tenant-Id and carry no tid', async () => {
+  const upstream = fakeFetch(() => Response.json({}));
+  const signer = await newSigner();
+  const gw = await app({ fetchImpl: upstream.impl, signer, memberships: membershipsFor('down') });
+  const id = '0192f8e0-0000-7000-8000-0000000000e1';
+  for (const [method, url] of [['GET', '/api/identity/v1/me/invitations'], ['POST', `/api/identity/v1/me/invitations/${id}/accept`], ['DELETE', `/api/identity/v1/me/invitations/${id}`]]) {
+    assert.equal((await gw.inject({ method, url, headers: auth })).statusCode, 200, `${method} ${url}`);
+  }
+  assert.deepEqual(upstream.calls.map((c) => `${c.method} ${c.url}`), [
+    'GET http://identity.test/v1/me/invitations',
+    `POST http://identity.test/v1/me/invitations/${id}/accept`,
+    `DELETE http://identity.test/v1/me/invitations/${id}`,
+  ]);
+  for (const call of upstream.calls) assert.equal((await verifyContext(signer, call, 'service-identity')).tid, undefined);
+  // The company's own invitation routes stay tenant-scoped
+  problem(await gw.inject({ url: '/api/identity/v1/invitations', headers: auth }), 400);
+});
+
 test('a user without a CompanyCentral account cannot call tenant-scoped routes', async () => {
   problem(await (await app({ users: resolverFor({}) })).inject({
     url: '/api/inventory/v1/stock', headers: { ...auth, 'x-tenant-id': TENANT_ID },
