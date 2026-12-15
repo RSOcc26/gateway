@@ -393,6 +393,24 @@ paths:
           content:
             application/yaml: { schema: { type: string } }
             application/json: { schema: { type: object } }
+  /api/docs/services/{service}:
+    get:
+      operationId: getServiceApiDocs
+      summary: A service's public contract
+      description: |
+        The service's own OpenAPI document with only its public paths, as `/api/<service>/v1/...`.
+        Needs no token. Served only when the Swagger UI is enabled (`API_DOCS_UI_ENABLED`).
+      tags: [operations]
+      security: []
+      parameters:
+        - { name: service, in: path, required: true, schema: { type: string, enum: [identity, access, workflow, inventory, production] } }
+      responses:
+        "200":
+          description: The rewritten OpenAPI 3.1 document.
+          content:
+            application/json: { schema: { type: object } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 components:
   securitySchemes:
     oidc:

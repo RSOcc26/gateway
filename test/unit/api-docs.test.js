@@ -28,17 +28,17 @@ test('the contract documents every routed identity operation', async () => {
 });
 
 test('the interactive docs are off unless enabled', async () => {
-  assert.equal((await (await app()).inject('/api-docs/ui')).statusCode, 404);
+  assert.equal((await (await app()).inject('/api/docs')).statusCode, 404);
 });
 
 test('when enabled, the interactive docs sign in with PKCE through the api-docs client', async () => {
   const gw = await app({ config: withUi });
-  const page = await gw.inject('/api-docs/ui/');
+  const page = await gw.inject('/api/docs/');
   assert.equal(page.statusCode, 200);
   assert.match(page.headers['content-type'], /text\/html/);
-  const init = await gw.inject('/api-docs/ui/static/swagger-initializer.js');
+  const init = await gw.inject('/api/docs/static/swagger-initializer.js');
   assert.equal(init.statusCode, 200);
   assert.match(init.body, /"clientId":"api-docs"/);
   assert.match(init.body, /"usePkceWithAuthorizationCodeGrant":true/);
-  assert.equal((await gw.inject('/api-docs/ui/static/oauth2-redirect.html')).statusCode, 200);
+  assert.equal((await gw.inject('/api/docs/static/oauth2-redirect.html')).statusCode, 200);
 });

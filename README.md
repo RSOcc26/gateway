@@ -13,7 +13,7 @@ See the [architecture](https://github.com/RSOcc26/.github/blob/main/docs/archite
 > signed context, company membership check for tenant-scoped routes, request
 > IDs, access logs, metrics, body size limit, timeouts and one retry. Not yet:
 > application checks (Access), rate limiting, circuit breaking, Kafka cache
-> invalidation and the combined `/api-docs`.
+> invalidation.
 
 ## Responsibilities
 
@@ -73,7 +73,7 @@ alternatives in [docs/request-handling.md](docs/request-handling.md#implementati
 | Interface | Description |
 |---|---|
 | Routes | `/api/<service>/v1/...`, see [request handling](docs/request-handling.md#routing). Without a company: `GET /api/identity/v1/me`, `GET /api/identity/v1/me/companies`, `POST /api/identity/v1/companies`, the user's invitations `/api/identity/v1/me/invitations[/{id}[/accept]]` and the platform-admin user routes `/api/identity/v1/admin/users[/{id}]`; everything else needs `X-Tenant-Id`. Contract: [`src/api/openapi.yaml`](src/api/openapi.yaml). |
-| API docs | `GET /api-docs`: the gateway's public OpenAPI 3.1 contract (JSON, or YAML with `Accept: application/yaml`), no token needed. `/api-docs/ui`: interactive Swagger UI when `API_DOCS_UI_ENABLED=true`; sign in with Keycloak (public `api-docs` client, PKCE) and "Try it out" calls run as that user. Request and response bodies are defined by each service's own contract. |
+| API docs | `GET /api-docs`: the gateway's public OpenAPI 3.1 contract (JSON, or YAML with `Accept: application/yaml`), no token needed. `/api/docs`: interactive Swagger UI with the gateway and every service, when `API_DOCS_UI_ENABLED=true`. Each service's contract is fetched from its `/api-docs` and shown with public paths (`/api/<service>/v1/...`, no `/v1/internal/...`) at `/api/docs/services/<service>`; an unavailable service answers `503` for its own document only. Sign in with Keycloak (public `api-docs` client, PKCE) and "Try it out" calls run as that user. Request and response bodies are defined by each service's own contract. |
 | JWKS | `/.well-known/jwks.json`: the public key services use to verify the signed context. Cluster-internal. |
 | Health | `/health/live` and `/health/ready` (fetches the OIDC provider's signing keys on every check) for Kubernetes probes. |
 | Metrics | `/metrics` in Prometheus format. |
@@ -93,7 +93,7 @@ ConfigMaps.
 | `OIDC_AUDIENCE` | yes | Audience access tokens must carry (`gateway`) |
 | `OIDC_JWKS_URL` | no | Overrides the JWKS URL from discovery, for when the issuer URL is not reachable from the gateway (Compose) |
 | `MAX_RESPONSE_BYTES` | no | Largest upstream response passed on (default `10485760`); larger ones return `502` |
-| `API_DOCS_UI_ENABLED` | no | Serve Swagger UI at `/api-docs/ui` (default `false`; enable locally, decide deliberately for public environments) |
+| `API_DOCS_UI_ENABLED` | no | Serve Swagger UI at `/api/docs` (default `false`; enable locally, decide deliberately for public environments) |
 | `API_DOCS_OIDC_CLIENT_ID` | no | Public Keycloak client Swagger UI signs in with (default `api-docs`) |
 | `USER_CACHE_TTL_SECONDS` | no | How long a user lookup in identity is cached (default `5`); bounds how long a deleted user keeps access |
 | `UPSTREAM_TIMEOUT_MS` | no | Timeout for a call to a service (default `5000`) |

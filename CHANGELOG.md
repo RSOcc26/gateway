@@ -8,6 +8,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Combined API documentation: Swagger UI at `/api/docs` lists the gateway and
+  every service; service contracts are fetched from their `/api-docs`, internal
+  paths removed and public paths shown as `/api/<service>/v1/...`.
+
+### Changed
+
+- Swagger UI moved from `/api-docs/ui` to `/api/docs`, the path the Ingress routes.
+
 - Company membership check for tenant-scoped routes (ADR-0001): `X-Tenant-Id`
   is required (`400`), identity's `/v1/internal/memberships/check` decides
   (`403` for non-members, `503` when unavailable), answers are cached for
